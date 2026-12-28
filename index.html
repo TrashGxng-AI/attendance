@@ -461,7 +461,6 @@ const CONFIG = {
 
 let currentSlide = 0;
 const TOTAL_STEPS = 3;
-let knownNames = { first: [], last: [] };
 let countdownTimer = null;
 
 // ── iOS viewport / keyboard fix ─────────────────────────────────────
@@ -526,7 +525,6 @@ document.addEventListener("touchend", e => {
 // ── Boot ────────────────────────────────────────────────────────────
 document.addEventListener("DOMContentLoaded", () => {
   applyConfig();
-  fetchNamesFromSheet();
   bindKeyboard();
   updateBackBtn();
 });
@@ -544,53 +542,8 @@ function applyConfig() {
   });
 }
 
-async function fetchNamesFromSheet() {
-  try {
-    const res  = await fetch(CONFIG.SCRIPT_URL + "?action=getNames");
-    const json = await res.json();
-    if (json.first) knownNames.first = [...new Set(json.first)];
-    if (json.last)  knownNames.last  = [...new Set(json.last)];
-  } catch (e) {
-    console.warn("[Attendance] Could not load names:", e.message);
-  }
-  bindAutocomplete("inp-first", "ac-first", knownNames.first);
-  bindAutocomplete("inp-last",  "ac-last",  knownNames.last);
-}
-
-// ── Autocomplete ────────────────────────────────────────────────────
-function bindAutocomplete(inputId, listId, pool) {
-  const inp  = document.getElementById(inputId);
-  const list = document.getElementById(listId);
-  let hiIdx  = -1;
-
-  function render(val) {
-    list.innerHTML = "";
-    hiIdx = -1;
-    if (!val) return;
-    pool.filter(n => n.toLowerCase().startsWith(val.toLowerCase()))
-        .slice(0, 6)
-        .forEach(name => {
-          const d = document.createElement("div");
-          d.textContent = name;
-          d.onmousedown = e => { e.preventDefault(); inp.value = name; list.innerHTML = ""; };
-          // Touch support for iPad
-          d.ontouchend = e => { e.preventDefault(); inp.value = name; list.innerHTML = ""; inp.blur(); };
-          list.appendChild(d);
-        });
-  }
-
-  inp.addEventListener("input",  () => render(inp.value.trim()));
-  inp.addEventListener("blur",   () => setTimeout(() => { list.innerHTML = ""; hiIdx = -1; }, 200));
-  inp.addEventListener("keydown", e => {
-    const items = list.querySelectorAll("div");
-    if      (e.key === "ArrowDown")  { e.preventDefault(); hiIdx = Math.min(hiIdx+1, items.length-1); }
-    else if (e.key === "ArrowUp")    { e.preventDefault(); hiIdx = Math.max(hiIdx-1, -1); }
-    else if (e.key === "Escape")     { list.innerHTML = ""; hiIdx = -1; return; }
-    else return;
-    items.forEach((el,i) => el.classList.toggle("hi", i === hiIdx));
-    if (hiIdx >= 0 && items[hiIdx]) inp.value = items[hiIdx].textContent;
-  });
-}
+// Name suggestions were removed on 28 December 2026: they showed other
+// people's names to anyone using the form. Please do not add them back.
 
 // ── Keyboard navigation ─────────────────────────────────────────────
 function bindKeyboard() {
@@ -664,7 +617,6 @@ function advance() {
       return;
     }
     document.getElementById("err-0").textContent = "";
-    if (!knownNames.first.includes(val)) knownNames.first.push(val);
   }
   if (currentSlide === 1) {
     const val = document.getElementById("inp-last").value.trim();
@@ -674,7 +626,6 @@ function advance() {
       return;
     }
     document.getElementById("err-1").textContent = "";
-    if (!knownNames.last.includes(val)) knownNames.last.push(val);
   }
   moveTo(currentSlide + 1);
 }
