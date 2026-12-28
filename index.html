@@ -525,6 +525,9 @@ document.addEventListener("touchend", e => {
 // ── Boot ────────────────────────────────────────────────────────────
 document.addEventListener("DOMContentLoaded", () => {
   applyConfig();
+  bindAutocomplete("inp-first", "ac-first", "first");
+  bindAutocomplete("inp-last",  "ac-last",  "last");
+  fetchNames();
   bindKeyboard();
   updateBackBtn();
 });
@@ -542,8 +545,58 @@ function applyConfig() {
   });
 }
 
-// Name suggestions were removed on 28 December 2026: they showed other
-// people's names to anyone using the form. Please do not add them back.
+// ── Quick names, on the office iPad only ────────────────────────────
+// The iPad opens this page with a private link ending #ipad=… and Google
+// only sends names when that part is right. Everyone else can still sign
+// in, but sees no suggestions. Never put the private part in this file:
+// this code is public.
+const knownNames = { first: [], last: [] };
+
+async function fetchNames() {
+  const key = new URLSearchParams(location.hash.slice(1)).get("ipad");
+  if (!key) return;
+  try {
+    const res  = await fetch(CONFIG.SCRIPT_URL + "?action=getNames&key=" + encodeURIComponent(key));
+    const json = await res.json();
+    knownNames.first = json.first || [];
+    knownNames.last  = json.last  || [];
+  } catch (e) {
+    console.warn("[Attendance] Could not load names:", e.message);
+  }
+}
+
+function bindAutocomplete(inputId, listId, which) {
+  const inp  = document.getElementById(inputId);
+  const list = document.getElementById(listId);
+  let hiIdx  = -1;
+  const clear  = () => { list.innerHTML = ""; hiIdx = -1; };
+  const choose = name => { inp.value = name; clear(); };
+
+  inp.addEventListener("input", () => {
+    clear();
+    const typed = inp.value.trim().toLowerCase();
+    if (typed.length < 2) return;
+    knownNames[which].filter(n => n.toLowerCase().startsWith(typed)).slice(0, 6).forEach(name => {
+      const d = document.createElement("div");
+      d.textContent = name;
+      d.onmousedown = e => { e.preventDefault(); choose(name); };
+      d.ontouchend  = e => { e.preventDefault(); choose(name); inp.blur(); };
+      list.appendChild(d);
+    });
+  });
+  inp.addEventListener("blur", () => setTimeout(clear, 200));
+  inp.addEventListener("keydown", e => {
+    const items = list.querySelectorAll("div");
+    if (!items.length) return;
+    if      (e.key === "ArrowDown") hiIdx = Math.min(hiIdx + 1, items.length - 1);
+    else if (e.key === "ArrowUp")   hiIdx = Math.max(hiIdx - 1, 0);
+    else if (e.key === "Escape")    { clear(); return; }
+    else return;
+    e.preventDefault();
+    items.forEach((el, i) => el.classList.toggle("hi", i === hiIdx));
+    inp.value = items[hiIdx].textContent;
+  });
+}
 
 // ── Keyboard navigation ─────────────────────────────────────────────
 function bindKeyboard() {
